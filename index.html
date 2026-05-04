@@ -1,0 +1,926 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Muzeu virtual de artă</title>
+  <script src="https://aframe.io/releases/1.4.0/aframe.min.js"></script>
+
+  <link rel="stylesheet" href="css/variables/variables.css">
+  <link rel="stylesheet" href="css/base/base.css">
+  <link rel="stylesheet" href="css/room/room.css">
+
+  <script src="js/components/painting-interaction.js"></script>
+  <script src="js/room.js"></script>
+  <script src="js/app.js"></script>
+  <script src="js/app.js"></script>
+  
+  <script>
+    AFRAME.registerComponent('dynamic-light', {
+      schema: {
+        intensity: { type: 'number', default: 0.6 },
+        maxIntensity: { type: 'number', default: 1.2 },
+        speed: { type: 'number', default: 2 }
+      },
+      init: function() {
+        this.intensityPhase = Math.random() * Math.PI * 2;
+      },
+      tick: function(time) {
+        const speed = this.data.speed;
+        const intensity = this.data.intensity + 
+          Math.sin(time * 0.001 * speed + this.intensityPhase) * 
+          (this.data.maxIntensity - this.data.intensity) / 2;
+        this.el.setAttribute('light', 'intensity', intensity);
+      }
+    });
+
+    AFRAME.registerComponent('rotating-light', {
+      schema: {
+        radius: { type: 'number', default: 3 },
+        speed: { type: 'number', default: 4 }
+      },
+      init: function() {
+        this.startPos = new THREE.Vector3().copy(this.el.getObject3D('mesh').position);
+        this.angle = Math.random() * Math.PI * 2;
+      },
+      tick: function(time) {
+        const radius = this.data.radius;
+        const speed = this.data.speed;
+        this.angle += 0.001 * speed;
+        const x = Math.cos(this.angle) * radius;
+        const z = Math.sin(this.angle) * radius;
+        this.el.setAttribute('position', {
+          x: this.startPos.x + x,
+          y: this.startPos.y,
+          z: this.startPos.z + z
+        });
+      }
+    });
+    AFRAME.registerComponent('random-walk', {
+  schema: {
+    speed: { type: 'number', default: 0.5 },
+    area: { type: 'number', default: 6 }
+  },
+
+  init: function () {
+    this.target = this.getRandomTarget();
+  },
+
+  getRandomTarget: function () {
+    const a = this.data.area;
+    return {
+      x: (Math.random() - 0.5) * a,
+      z: (Math.random() - 0.5) * a - 8
+    };
+  },
+
+  tick: function () {
+    const pos = this.el.object3D.position;
+    const dx = this.target.x - pos.x;
+    const dz = this.target.z - pos.z;
+
+    const dist = Math.sqrt(dx * dx + dz * dz);
+
+    if (dist < 0.2) {
+      this.target = this.getRandomTarget();
+      return;
+    }
+
+   pos.x += (dx / dist) * 0.01 * this.data.speed;
+pos.z += (dz / dist) * 0.01 * this.data.speed;
+
+// țopăit mic în timp ce merge
+let baseY = 0.25;
+
+// zona cilindrilor de pe podea - ajustezi după nevoie
+const onCylinderZone =
+  pos.x > -1.2 &&
+  pos.x < 1.2 &&
+  pos.z > -3.2 &&
+  pos.z < -1.2;
+
+if (onCylinderZone) {
+  baseY = 0.65; // puiul pare că pășește peste cilindri
+}
+
+pos.y = baseY + Math.abs(Math.sin(Date.now() * 0.008)) * 0.06;
+
+this.el.object3D.rotation.y = Math.atan2(dx, dz);
+  }
+});
+  </script>
+</head>
+<body>
+  <a-scene renderer="antialias: true; colorManagement: true; shadowMapEnabled: true; shadowMapType: basic; anisotropy: 16">
+
+    <a-assets>
+      <img id="painting1" src="assets/poza1.jpg" npot="true">
+      <img id="painting2" src="assets/poza2.jpg" npot="true">
+      <img id="painting3" src="assets/poza3.jpg" npot="true">
+      <img id="painting4" src="assets/poza4.jpg" npot="true">
+      <img id="painting5" src="assets/poza5.jpg" npot="true">
+    </a-assets>
+
+    <!-- Fundal elegant -->
+   <a-sky color="#070b12"></a-sky>
+
+
+    <!-- Sistem de iluminare realist -->
+    <!-- Lumină ambientală caldă -->
+    <a-light type="ambient" color="#e8dcc0" intensity="0.4"></a-light>
+
+    <!-- Lumină principală din tavan -->
+    <a-light type="directional" position="0 4.8 -8" intensity="0.4" color="#fff8e1" castShadow="true"
+             shadow-camera-near="0.1" shadow-camera-far="20" shadow-camera-left="-10" shadow-camera-right="10"
+             shadow-camera-top="10" shadow-camera-bottom="-10" shadow-map-width="1024" shadow-map-height="1024"></a-light>
+
+    <!-- Spoturi de perete realiste -->
+    <a-cylinder position="-6 4.2 -14.8" radius="0.12" height="0.3" color="#2a2a2a" castShadow="true"></a-cylinder>
+    <a-cylinder position="-6 4.0 -14.8" radius="0.08" height="0.4" color="#1a1a1a"></a-cylinder>
+    <a-cone position="-6 3.8 -14.8" radius-bottom="0.15" height="0.2" color="#1a1a1a"></a-cone>
+
+    <a-cylinder position="-2 4.2 -14.8" radius="0.12" height="0.3" color="#2a2a2a" castShadow="true"></a-cylinder>
+    <a-cylinder position="-2 4.0 -14.8" radius="0.08" height="0.4" color="#1a1a1a"></a-cylinder>
+    <a-cone position="-2 3.8 -14.8" radius-bottom="0.15" height="0.2" color="#1a1a1a"></a-cone>
+
+    <a-cylinder position="2 4.2 -14.8" radius="0.12" height="0.3" color="#2a2a2a" castShadow="true"></a-cylinder>
+    <a-cylinder position="2 4.0 -14.8" radius="0.08" height="0.4" color="#1a1a1a"></a-cylinder>
+    <a-cone position="2 3.8 -14.8" radius-bottom="0.15" height="0.2" color="#1a1a1a"></a-cone>
+
+    <!-- Spoturi laterale realiste -->
+    <a-cylinder position="-8.3 4.1 -6" rotation="0 0 90" radius="0.12" height="0.3" color="#2a2a2a" castShadow="true"></a-cylinder>
+    <a-cylinder position="-8.3 3.9 -6" rotation="0 0 90" radius="0.08" height="0.4" color="#1a1a1a"></a-cylinder>
+    <a-cone position="-8.3 3.7 -6" rotation="0 0 90" radius-bottom="0.15" height="0.2" color="#1a1a1a"></a-cone>
+
+    <a-cylinder position="8.3 4.1 -10" rotation="0 0 -90" radius="0.12" height="0.3" color="#2a2a2a" castShadow="true"></a-cylinder>
+    <a-cylinder position="8.3 3.9 -10" rotation="0 0 -90" radius="0.08" height="0.4" color="#1a1a1a"></a-cylinder>
+    <a-cone position="8.3 3.7 -10" rotation="0 0 -90" radius-bottom="0.15" height="0.2" color="#1a1a1a"></a-cone>
+
+    <!-- Lumini spot cu umbre optimizate -->
+    <a-light type="spot" position="-6 3.9 -14.8" angle="35" intensity="1.0" color="#fff4d8" castShadow="false"
+             shadow-camera-near="0.1" shadow-camera-far="15" shadow-map-width="512" shadow-map-height="512" target="#target1"></a-light>
+    <a-light type="spot" position="-2 3.9 -14.8" angle="35" intensity="1.0" color="#fff1dc" castShadow="false"
+             shadow-camera-near="0.1" shadow-camera-far="15" shadow-map-width="512" shadow-map-height="512" target="#target2"></a-light>
+    <a-light type="spot" position="2 3.9 -14.8" angle="35" intensity="1.0" color="#fff4d8" castShadow="false"
+             shadow-camera-near="0.1" shadow-camera-far="15" shadow-map-width="512" shadow-map-height="512" target="#target3"></a-light>
+    <a-light type="spot" position="-8.2 3.8 -6" angle="35" intensity="1.0" color="#fff1dc" castShadow="false"
+             shadow-camera-near="0.1" shadow-camera-far="15" shadow-map-width="512" shadow-map-height="512" target="#target4"></a-light>
+    <a-light type="spot" position="8.2 3.8 -10" angle="35" intensity="1.0" color="#fff1dc" castShadow="false"
+             shadow-camera-near="0.1" shadow-camera-far="15" shadow-map-width="512" shadow-map-height="512" target="#target5"></a-light>
+
+    <!-- Elemente suspendate cu lumini realiste și dinamice -->
+    <!-- Bulb stânga - Roșu -->
+    <a-cylinder position="-5 4.4 -12" radius="0.08" height="0.8" color="#3a3a3a" castShadow="true"></a-cylinder>
+    <a-cylinder position="-5 4.0 -12" radius="0.06" height="0.4" color="#2a2a2a"></a-cylinder>
+    <a-sphere position="-5 3.6 -12" radius="0.22" color="#ff3a5a" opacity="0.95" castShadow="true"></a-sphere>
+    <a-light type="point" position="-5 3.3 -12" intensity="0.8" color="#ff3a5a" distance="8" castShadow="false" dynamic-light="intensity: 0.5; maxIntensity: 1.2; speed: 3"></a-light>
+
+    <!-- Bulb central - Albastru (Ultramarine) -->
+    <a-cylinder position="0 4.4 -12" radius="0.08" height="0.8" color="#3a3a3a" castShadow="true"></a-cylinder>
+    <a-cylinder position="0 4.0 -12" radius="0.06" height="0.4" color="#2a2a2a"></a-cylinder>
+    <a-sphere position="0 3.6 -12" radius="0.22" color="#0055cc" opacity="0.95" castShadow="true"></a-sphere>
+    <a-light type="point" position="0 3.3 -12" intensity="0.8" color="#0055cc" distance="8" castShadow="false" dynamic-light="intensity: 0.5; maxIntensity: 1.2; speed: 2.5"></a-light>
+
+    <!-- Bulb dreapta - Verde -->
+    <a-cylinder position="5 4.4 -12" radius="0.08" height="0.8" color="#3a3a3a" castShadow="true"></a-cylinder>
+    <a-cylinder position="5 4.0 -12" radius="0.06" height="0.4" color="#2a2a2a"></a-cylinder>
+    <a-sphere position="5 3.6 -12" radius="0.22" color="#00dd66" opacity="0.95" castShadow="true"></a-sphere>
+    <a-light type="point" position="5 3.3 -12" intensity="0.8" color="#00dd66" distance="8" castShadow="false" dynamic-light="intensity: 0.5; maxIntensity: 1.2; speed: 3.2"></a-light>
+
+    <!-- Bulbe suplimentare în fața peretelui -->
+    <!-- Bulb 1 - Portocaliu -->
+    <a-cylinder position="-7.5 4.4 -14" radius="0.07" height="0.7" color="#3a3a3a" castShadow="true"></a-cylinder>
+    <a-sphere position="-7.5 3.7 -14" radius="0.2" color="#ff8800" opacity="0.95" castShadow="true"></a-sphere>
+    <a-light type="point" position="-7.5 3.4 -14" intensity="0.7" color="#ff8800" distance="7" castShadow="false" dynamic-light="intensity: 0.45; maxIntensity: 1.1; speed: 2.8"></a-light>
+
+    <!-- Bulb 2 - Mov/Violet -->
+    <a-cylinder position="-2.5 4.4 -14.2" radius="0.07" height="0.7" color="#3a3a3a" castShadow="true"></a-cylinder>
+    <a-sphere position="-2.5 3.7 -14.2" radius="0.2" color="#cc44ff" opacity="0.95" castShadow="true"></a-sphere>
+    <a-light type="point" position="-2.5 3.4 -14.2" intensity="0.7" color="#cc44ff" distance="7" castShadow="false" dynamic-light="intensity: 0.45; maxIntensity: 1.1; speed: 3.1"></a-light>
+
+    <!-- Bulb 3 - Cyan intense -->
+    <a-cylinder position="2.5 4.4 -14.2" radius="0.07" height="0.7" color="#3a3a3a" castShadow="true"></a-cylinder>
+    <a-sphere position="2.5 3.7 -14.2" radius="0.2" color="#00ffff" opacity="0.95" castShadow="true"></a-sphere>
+    <a-light type="point" position="2.5 3.4 -14.2" intensity="0.7" color="#00ffff" distance="7" castShadow="false" dynamic-light="intensity: 0.45; maxIntensity: 1.1; speed: 2.7"></a-light>
+
+    <!-- Bulb 4 - Roz/Hot Pink -->
+    <a-cylinder position="7.5 4.4 -14" radius="0.07" height="0.7" color="#3a3a3a" castShadow="true"></a-cylinder>
+    <a-sphere position="7.5 3.7 -14" radius="0.2" color="#ff1493" opacity="0.95" castShadow="true"></a-sphere>
+    <a-light type="point" position="7.5 3.4 -14" intensity="0.7" color="#ff1493" distance="7" castShadow="false" dynamic-light="intensity: 0.45; maxIntensity: 1.1; speed: 3.0"></a-light>
+
+    <!-- Bulbe laterale - Perete stâng -->
+    <!-- Bulb lateral 1 - Galben -->
+    <a-cylinder position="-8.7 4.3 -4" radius="0.07" height="0.7" color="#3a3a3a" castShadow="true" rotation="0 0 90"></a-cylinder>
+    <a-sphere position="-8.4 4.3 -4" radius="0.2" color="#ffdd00" opacity="0.95" castShadow="true"></a-sphere>
+    <a-light type="point" position="-8.1 4.3 -4" intensity="0.6" color="#ffdd00" distance="6" castShadow="false" dynamic-light="intensity: 0.4; maxIntensity: 0.9; speed: 2.9"></a-light>
+
+    <!-- Bulb lateral 2 - Turcoaz -->
+    <a-cylinder position="-8.7 4.3 -8" radius="0.07" height="0.7" color="#3a3a3a" castShadow="true" rotation="0 0 90"></a-cylinder>
+    <a-sphere position="-8.4 4.3 -8" radius="0.2" color="#00ccdd" opacity="0.95" castShadow="true"></a-sphere>
+    <a-light type="point" position="-8.1 4.3 -8" intensity="0.6" color="#00ccdd" distance="6" castShadow="false" dynamic-light="intensity: 0.4; maxIntensity: 0.9; speed: 3.1"></a-light>
+
+    <!-- Bulb lateral 3 - Piersică -->
+    <a-cylinder position="-8.7 4.3 -12" radius="0.07" height="0.7" color="#3a3a3a" castShadow="true" rotation="0 0 90"></a-cylinder>
+    <a-sphere position="-8.4 4.3 -12" radius="0.2" color="#ffaa66" opacity="0.95" castShadow="true"></a-sphere>
+    <a-light type="point" position="-8.1 4.3 -12" intensity="0.6" color="#ffaa66" distance="6" castShadow="false" dynamic-light="intensity: 0.4; maxIntensity: 0.9; speed: 2.6"></a-light>
+
+    <!-- Bulbe laterale - Perete drept -->
+    <!-- Bulb lateral 4 - Verde Lime -->
+    <a-cylinder position="8.7 4.3 -4" radius="0.07" height="0.7" color="#3a3a3a" castShadow="true" rotation="0 0 -90"></a-cylinder>
+    <a-sphere position="8.4 4.3 -4" radius="0.2" color="#ccff00" opacity="0.95" castShadow="true"></a-sphere>
+    <a-light type="point" position="8.1 4.3 -4" intensity="0.6" color="#ccff00" distance="6" castShadow="false" dynamic-light="intensity: 0.4; maxIntensity: 0.9; speed: 3.0"></a-light>
+
+    <!-- Bulb lateral 5 - Roz Magenta -->
+    <a-cylinder position="8.7 4.3 -8" radius="0.07" height="0.7" color="#3a3a3a" castShadow="true" rotation="0 0 -90"></a-cylinder>
+    <a-sphere position="8.4 4.3 -8" radius="0.2" color="#ff0088" opacity="0.95" castShadow="true"></a-sphere>
+    <a-light type="point" position="8.1 4.3 -8" intensity="0.6" color="#ff0088" distance="6" castShadow="false" dynamic-light="intensity: 0.4; maxIntensity: 0.9; speed: 2.8"></a-light>
+
+    <!-- Bulb lateral 6 - Albastru Electric -->
+    <a-cylinder position="8.7 4.3 -12" radius="0.07" height="0.7" color="#3a3a3a" castShadow="true" rotation="0 0 -90"></a-cylinder>
+    <a-sphere position="8.4 4.3 -12" radius="0.2" color="#0088ff" opacity="0.95" castShadow="true"></a-sphere>
+    <a-light type="point" position="8.1 4.3 -12" intensity="0.6" color="#0088ff" distance="6" castShadow="false" dynamic-light="intensity: 0.4; maxIntensity: 0.9; speed: 3.2"></a-light>
+
+    <!-- Lumini rotative suplimentare - Magenta -->
+    <a-light type="point" position="-7 3.5 -10" intensity="0.4" color="#ff00ff" distance="6" castShadow="false" dynamic-light="intensity: 0.3; maxIntensity: 0.8; speed: 2.8" rotating-light="radius: 2.5; speed: 2"></a-light>
+    
+    <!-- Lumini rotative suplimentare - Cyan -->
+    <a-light type="point" position="7 3.5 -10" intensity="0.4" color="#00ffdd" distance="6" castShadow="false" dynamic-light="intensity: 0.3; maxIntensity: 0.8; speed: 3" rotating-light="radius: 2.5; speed: 2.5"></a-light>
+
+    <!-- Lumini de accent suplimentare la colțuri -->
+    <!-- Colț spate stânga -->
+    <a-light type="point" position="-6.5 2.0 -15" intensity="0.35" color="#ff6600" distance="5" castShadow="false" dynamic-light="intensity: 0.2; maxIntensity: 0.7; speed: 2.5" rotating-light="radius: 1.8; speed: 1.3"></a-light>
+    
+    <!-- Colț spate dreapta -->
+    <a-light type="point" position="6.5 2.0 -15" intensity="0.35" color="#0066ff" distance="5" castShadow="false" dynamic-light="intensity: 0.2; maxIntensity: 0.7; speed: 2.6" rotating-light="radius: 1.8; speed: 1.4"></a-light>
+
+    <!-- Lumini la înălțime medie pe pereți -->
+    <!-- Perete spate - lumini suplimentare -->
+    <a-light type="point" position="-4 3.0 -15.5" intensity="0.4" color="#ff00cc" distance="5" castShadow="false" dynamic-light="intensity: 0.25; maxIntensity: 0.8; speed: 2.9"></a-light>
+    <a-light type="point" position="4 3.0 -15.5" intensity="0.4" color="#00ff99" distance="5" castShadow="false" dynamic-light="intensity: 0.25; maxIntensity: 0.8; speed: 2.7"></a-light>
+
+    <!-- Perete stâng - lumini suplimentare -->
+    <a-light type="point" position="-8.4 2.5 -6" intensity="0.35" color="#ffcc00" distance="5" castShadow="false" dynamic-light="intensity: 0.25; maxIntensity: 0.7; speed: 3.0" rotating-light="radius: 1.2; speed: 1.1"></a-light>
+    <a-light type="point" position="-8.4 2.5 -10" intensity="0.35" color="#00ffcc" distance="5" castShadow="false" dynamic-light="intensity: 0.25; maxIntensity: 0.7; speed: 2.8" rotating-light="radius: 1.2; speed: 1.2"></a-light>
+
+    <!-- Perete drept - lumini suplimentare -->
+    <a-light type="point" position="8.4 2.5 -4" intensity="0.35" color="#ff3366" distance="5" castShadow="false" dynamic-light="intensity: 0.25; maxIntensity: 0.7; speed: 3.1" rotating-light="radius: 1.2; speed: 1.3"></a-light>
+    <a-light type="point" position="8.4 2.5 -12" intensity="0.35" color="#33ff66" distance="5" castShadow="false" dynamic-light="intensity: 0.25; maxIntensity: 0.7; speed: 2.9" rotating-light="radius: 1.2; speed: 1.15"></a-light>
+
+    <!-- Tavan cu atmosferă elegantă -->
+    <a-plane position="0 5 -8"
+             rotation="90 0 0"
+             width="18"
+             height="18"
+             color="#5f6b79">
+    </a-plane>
+
+    <!-- Benzi de tavan cu accente elegante -->
+    <a-box position="0 4.82 -8" width="18" height="0.05" depth="0.25" color="#7b7b7b"></a-box>
+    <a-box position="-8.7 4.82 -8" width="0.25" height="0.05" depth="16" color="#7b7b7b"></a-box>
+    <a-box position="8.7 4.82 -8" width="0.25" height="0.05" depth="16" color="#7b7b7b"></a-box>
+
+    <!-- Pereți rafinați cu paletă elegantă -->
+    <a-entity id="walls">
+      <a-box position="0 2.5 -16" width="18" height="5" depth="0.3" color="#3a4a5a" material="metalness: 0.1; roughness: 0.8"></a-box>
+      <!-- Cornișă superioară perete fundal -->
+      <a-torus position="0 4.8 -15.85" radius="9" radius-tubular="0.15" color="#5a6a7a" rotation="90 0 0" castShadow="false"></a-torus>
+      <!-- Bază perete fundal -->
+      <a-torus position="0 0.2 -15.85" radius="9" radius-tubular="0.12" color="#6a7a8a" rotation="90 0 0" castShadow="false"></a-torus>
+
+      <a-box position="-9 2.5 -8" width="0.3" height="5" depth="16" color="#4a5a6a" material="metalness: 0.1; roughness: 0.8"></a-box>
+      <!-- Cornișă lateral stânga -->
+      <a-torus position="-8.85 4.8 -8" radius="8" radius-tubular="0.12" color="#2e5a8a" rotation="90 90 0" castShadow="false"></a-torus>
+      <a-torus position="-8.85 0.2 -8" radius="8" radius-tubular="0.1" color="#6a7a8a" rotation="90 90 0" castShadow="false"></a-torus>
+
+      <a-box position="9 2.5 -8" width="0.3" height="5" depth="16" color="#4a5a6a" material="metalness: 0.1; roughness: 0.8"></a-box>
+      <!-- Cornișă lateral dreapta -->
+      <a-torus position="8.85 4.8 -8" radius="8" radius-tubular="0.12" color="#2e5a8a" rotation="90 90 0" castShadow="false"></a-torus>
+      <a-torus position="8.85 0.2 -8" radius="8" radius-tubular="0.1" color="#6a7a8a" rotation="90 90 0" castShadow="false"></a-torus>
+    </a-entity>
+
+    <!-- Podea de muzeu cu marmură elegantă -->
+    <a-entity id="floor">
+      <a-plane position="0 0 -8"
+               rotation="-90 0 0"
+               width="18"
+               height="18"
+               color="#102070"
+               receiveShadow="true"
+               material="repeat: 6 6; metalness: 0.0; roughness: 0.9; src: data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTAwIiBoZWlnaHQ9IjEwMCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KICA8ZGVmcz4KICAgIDxwYXR0ZXJuIGlkPSJtYXJibGUiIHBhdHRlcm5Vbml0cz0idXNlclNwYWNlT25Vc2UiIHdpZHRoPSIxMDAiIGhlaWdodD0iMTAwIj4KICAgICAgPHJlY3Qgd2lkdGg9IjEwMCIgaGVpZ2h0PSIxMDAiIGZpbGw9IiMxMDIwNzAiLz4KICAgICAgPHJlY3Qgd2lkdGg9IjUwIiBoZWlnaHQ9IjUwIiBmaWxsPSIjMTIyYTg4Ii8+CiAgICAgIDxyZWN0IHdpZHRoPSI1MCIgaGVpZ2h0PSI1MCIgeD0iNTAiIHk9IjUwIiBmaWxsPSIjMTIyYTg4Ii8+CiAgICAgIDxsaW5lIHgxPSIwIiB5MT0iMCIgeDI9IjEwMCIgeTI9IjEwMCIgc3Ryb2tlPSIjMjc0YjgwIiBzdHJva2Utd2lkdGg9IjAuNSIvPgogICAgICA8bGluZSB4MT0iMTAwIiB5MT0iMCIgeDI9IjAiIHkyPSIxMDAiIHN0cm9rZT0iIzI3NGI4MCIgc3Ryb2tlLXdpZHRoPSIuNSIvPgogICAgPC9wYXR0ZXJuPgogIDwvZGVmcz4KICA8cmVjdCB3aWR0aD0iMTAwIiBoZWlnaHQ9IjEwMCIgZmlsbD0idXJsKCNtYXJibGUpIi8+Cjwvc3ZnPg==">
+      </a-plane>
+    </a-entity>
+
+    <!-- Halou luminos subtil pe podea -->
+    <a-circle position="0 0.03 -9"
+              rotation="-90 0 0"
+              radius="2.8"
+              color="#f8f1e4"
+              opacity="0.08">
+    </a-circle>
+
+    <!-- Stripe accent pe pereti cu paletă elegantă -->
+    <a-plane position="0 2.5 -15.8" width="18" height="1" rotation="0 0 0" color="#2e5a8a" opacity="0.6" material="side: double"></a-plane>
+    <a-plane position="0 1.2 -15.79" width="18" height="0.7" rotation="0 0 0" color="#6a7a8a" opacity="0.4" material="side: double"></a-plane>
+
+    <!-- Plinte cu accente elegante -->
+    <a-box position="0 0.15 -15.84" width="18" height="0.3" depth="0.12" color="#2a3a4a"></a-box>
+    <a-box position="-8.84 0.15 -8" width="0.12" height="0.3" depth="16" color="#2a3a4a"></a-box>
+    <a-box position="8.84 0.15 -8" width="0.12" height="0.3" depth="16" color="#2a3a4a"></a-box>
+
+    <!-- Lumini suplimentare pe podea - ambient accent lights -->
+    <a-light type="point" position="-6 0.5 -14" intensity="0.25" color="#ff3366" distance="4" castShadow="false" dynamic-light="intensity: 0.15; maxIntensity: 0.5; speed: 2.4"></a-light>
+    <a-light type="point" position="0 0.5 -14" intensity="0.25" color="#00ff88" distance="4" castShadow="false" dynamic-light="intensity: 0.15; maxIntensity: 0.5; speed: 2.6"></a-light>
+    <a-light type="point" position="6 0.5 -14" intensity="0.25" color="#0099ff" distance="4" castShadow="false" dynamic-light="intensity: 0.15; maxIntensity: 0.5; speed: 2.5"></a-light>
+
+    <a-light type="point" position="-7.5 0.5 -6" intensity="0.25" color="#ff00ff" distance="4" castShadow="false" dynamic-light="intensity: 0.15; maxIntensity: 0.5; speed: 2.7"></a-light>
+    <a-light type="point" position="7.5 0.5 -10" intensity="0.25" color="#ffaa00" distance="4" castShadow="false" dynamic-light="intensity: 0.15; maxIntensity: 0.5; speed: 2.8"></a-light>
+
+    <!-- Lumini suplimentare de accent - spațiul central -->
+    <a-light type="point" position="-3 1.5 -8" intensity="0.3" color="#00ddff" distance="5" castShadow="false" dynamic-light="intensity: 0.2; maxIntensity: 0.6; speed: 2.9" rotating-light="radius: 1.0; speed: 0.8"></a-light>
+    <a-light type="point" position="3 1.5 -8" intensity="0.3" color="#ff33dd" distance="5" castShadow="false" dynamic-light="intensity: 0.2; maxIntensity: 0.6; speed: 3.0" rotating-light="radius: 1.0; speed: 0.9"></a-light>
+
+    <!-- Elemente suspendate -->
+    <a-cylinder position="-5 4.4 -12" radius="0.05" height="1.2" color="#2b2b2b"></a-cylinder>
+    <a-cylinder position="0 4.4 -12" radius="0.05" height="1.2" color="#2b2b2b"></a-cylinder>
+    <a-cylinder position="5 4.4 -12" radius="0.05" height="1.2" color="#2b2b2b"></a-cylinder>
+
+    <!-- Spoturi spate -->
+    <a-cone position="-6 4.3 -14.8" radius-bottom="0.18" height="0.5" color="#1e1e1e"></a-cone>
+    <a-cone position="-2 4.3 -14.8" radius-bottom="0.18" height="0.5" color="#1e1e1e"></a-cone>
+    <a-cone position="2 4.3 -14.8" radius-bottom="0.18" height="0.5" color="#1e1e1e"></a-cone>
+
+    <a-light type="spot" position="-6 4.1 -14.7" angle="28" intensity="0.9" color="#fff4d8" target="#target1"></a-light>
+    <a-light type="spot" position="-2 4.1 -14.7" angle="28" intensity="0.9" color="#fff1dc" target="#target2"></a-light>
+    <a-light type="spot" position="2 4.1 -14.7" angle="28" intensity="0.9" color="#fff4d8" target="#target3"></a-light>
+
+    <!-- Spoturi laterale -->
+    <a-cone position="-8.3 4.2 -6" rotation="0 0 90" radius-bottom="0.18" height="0.5" color="#1e1e1e"></a-cone>
+    <a-cone position="8.3 4.2 -10" rotation="0 0 -90" radius-bottom="0.18" height="0.5" color="#1e1e1e"></a-cone>
+
+    <a-light type="spot" position="-8.2 4.1 -6" angle="28" intensity="0.9" color="#fff1dc" target="#target4"></a-light>
+    <a-light type="spot" position="8.2 4.1 -10" angle="28" intensity="0.9" color="#fff1dc" target="#target5"></a-light>
+
+    <!-- Ținte lumini -->
+    <a-entity id="target1" position="-6 2.2 -15.5"></a-entity>
+    <a-entity id="target2" position="-2 2.2 -15.5"></a-entity>
+    <a-entity id="target3" position="2 2.2 -15.5"></a-entity>
+    <a-entity id="target4" position="-8.7 2.2 -6"></a-entity>
+    <a-entity id="target5" position="8.7 2.2 -10"></a-entity>
+
+    <!-- Lumini decorative de accent cu animație dinamică -->
+    <!-- Lumini de colț cu pulsare -->
+    <a-light type="point" position="-7.5 1.5 -15.4" intensity="0.3" color="#00ccff" distance="4" castShadow="false" dynamic-light="intensity: 0.2; maxIntensity: 0.6; speed: 2"></a-light>
+    <a-light type="point" position="7.5 1.5 -15.4" intensity="0.3" color="#ff00dd" distance="4" castShadow="false" dynamic-light="intensity: 0.2; maxIntensity: 0.6; speed: 2.2"></a-light>
+    
+    <!-- Lumini laterale rotative cu culori vibrante -->
+    <a-light type="point" position="-8.6 2.0 -3.7" intensity="0.4" color="#ffaa00" distance="5" castShadow="false" dynamic-light="intensity: 0.25; maxIntensity: 0.7; speed: 3" rotating-light="radius: 1.5; speed: 1.5"></a-light>
+    <a-light type="point" position="8.6 2.0 -12.3" intensity="0.4" color="#00ff88" distance="5" castShadow="false" dynamic-light="intensity: 0.25; maxIntensity: 0.7; speed: 3.2" rotating-light="radius: 1.5; speed: 1.8"></a-light>
+
+  <!-- Panou mare suspendat - variantă atmosferică -->
+<a-entity position="0 4.2 -2.2">
+
+  <a-cylinder position="-2 0.7 0" radius="0.02" height="1.2" color="#1f1209"></a-cylinder>
+  <a-cylinder position="2 0.7 0" radius="0.02" height="1.2" color="#1f1209"></a-cylinder>
+
+  <a-plane position="0 0 0" width="5.5" height="1.6" color="#2b1a0f"></a-plane>
+
+<a-plane position="0 0 0.02"
+         width="5.2"
+         height="1.3"
+         color="#f3e1c2"
+         opacity="0.85"
+         material="transparent: true">
+</a-plane>
+
+  <a-text value="Muzeu virtual de arta"
+          position="0 0.25 0.05"
+          align="center"
+          color="#7a2f3a"
+          width="4"
+          scale="1.3 1.3 1.3">
+  </a-text>
+
+  <a-text value="Galerie interactiva cu lucrari selectate personal"
+          position="0 -0.35 0.05"
+          align="center"
+          color="#3e5a73"
+          width="4"
+          scale="0.8 0.8 0.8">
+  </a-text>
+
+  <a-light type="spot" position="0 1.5 0.5" rotation="-70 0 0" angle="30" intensity="0.9" color="#ffe6b3"></a-light>
+  <a-light type="point" position="-2 0.3 0.3" intensity="0.5" color="#ff4da6" distance="4"></a-light>
+  <a-light type="point" position="2 0.3 0.3" intensity="0.5" color="#4da6ff" distance="4"></a-light>
+
+</a-entity>
+
+
+<!-- Kiosk informații la intrare - reparat -->
+<a-entity position="-3.2 0 -1.6" rotation="0 15 0">
+
+  <a-cylinder position="0 0.75 0" radius="0.28" height="1.5" color="#2a2a2a" castShadow="true"></a-cylinder>
+  <a-cylinder position="0 1.5 0" radius="0.24" height="0.18" color="#1a1a1a"></a-cylinder>
+
+  <a-plane position="0 2.05 0.01" width="1.95" height="1.18" color="#3a2415"></a-plane>
+  <a-plane position="0 2.05 0.02" width="1.8" height="1.05" color="#fff7e6" opacity="1"></a-plane>
+
+ <a-text value="Bine ati venit!"
+        position="0 2.35 0.08"
+        align="center"
+        color="#2d3748"
+        text="width: 1.6"
+        scale="0.9 0.9 0.9">
+</a-text>
+
+<a-text value="Explorati galeria virtuala"
+        position="0 2.05 0.08"
+        align="center"
+        color="#4a5568"
+        text="width: 1.6"
+        scale="0.9 0.9 0.9">
+</a-text>
+
+<a-text value="Apasati pe tablouri"
+        position="0 1.75 0.08"
+        align="center"
+        color="#6b7280"
+        text="width: 1.6"
+        scale="0.9 0.9 0.9">
+</a-text>
+  <a-light type="point" position="0 2.5 0.4" intensity="0.7" color="#fff0c2" distance="4"></a-light>
+
+</a-entity>
+    <!-- Tabloul 1 -->
+    <!-- Tabloul 1 -->
+<a-box position="-3 2.2 -15.7"
+       width="1.9"
+       height="2.4"
+       depth="0.1"
+       color="#4a2f21"
+       castShadow="true">
+</a-box>
+
+<a-box position="-3 2.2 -15.62"
+       width="1.5"
+       height="2.0"
+       depth="0.06"
+       color="#c9a46a"
+       castShadow="true">
+</a-box>
+
+<a-plane position="-3 2.2 -15.5"
+         width="1.5"
+         height="2.0"
+         src="#painting1"
+         class="selectable"
+         material="shader: standard"
+         painting-interaction="title: Apus interior; author: Marina Hrebenciuc; description: Lucrare selectata personal pentru a evidentia sensibilitatea vizuala si identitatea artistica a proiectului.">
+</a-plane>
+
+<!-- Eticheta -->
+<a-plane position="-3 0.75 -15.4"
+         width="1.8"
+         height="0.45"
+         color="#f3ece0">
+</a-plane>
+
+<!-- TITLU -->
+<a-text value="APUS INTERIOR"
+        position="-3 0.85 -15.25"
+        align="center"
+        color="#2f241c"
+        width="1.2"
+        scale="2 2 2">
+</a-text>
+
+<!-- AUTOR (mai aproape de titlu) -->
+<a-text value="Marina Hrebenciuc"
+        position="-3 0.72 -15.25"
+        align="center"
+        color="#5c4a3d"
+        width="1.2"
+        scale="1.5 1.5 1.5">
+</a-text>
+
+   <!-- Tabloul 2 -->
+<a-box position="0 2.2 -15.7"
+       width="1.9"
+       height="2.4"
+       depth="0.1"
+       color="#3d2c22"
+       castShadow="true">
+</a-box>
+
+<a-box position="0 2.2 -15.62"
+       width="1.5"
+       height="2.0"
+       depth="0.06"
+       color="#c6a97b"
+       castShadow="true">
+</a-box>
+
+<a-plane position="0 2.2 -15.5"
+         width="1.5"
+         height="2.0"
+         src="#painting2"
+         class="selectable"
+         material="shader: standard"
+         painting-interaction="title: Vis abstract; author: Marina Hrebenciuc; description: Tablou integrat in expozitia virtuala pentru a crea un traseu artistic coerent si personal.">
+</a-plane>
+
+<!-- Eticheta -->
+<a-plane position="0 0.75 -15.4"
+         width="1.8"
+         height="0.45"
+         color="#f3ece0">
+</a-plane>
+
+<!-- TITLU -->
+<a-text value="DRAKE THE ARTIST"
+        position="0 0.85 -15.25"
+        align="center"
+        color="#2f241c"
+        width="1.2"
+        scale="2 2 2">
+</a-text>
+
+<!-- AUTOR -->
+<a-text value="Marina Hrebenciuc"
+        position="0 0.72 -15.25"
+        align="center"
+        color="#5c4a3d"
+        width="1.2"
+        scale="1.5 1.5 1.5">
+</a-text>
+    <!-- Tabloul 3 -->
+<a-box position="3 2.2 -15.7"
+       width="1.9"
+       height="2.4"
+       depth="0.1"
+       color="#493224"
+       castShadow="true">
+</a-box>
+
+<a-box position="3 2.2 -15.62"
+       width="1.5"
+       height="2.0"
+       depth="0.06"
+       color="#d1b085"
+       castShadow="true">
+</a-box>
+
+<a-plane position="3 2.2 -15.5"
+         width="1.5"
+         height="2.0"
+         src="#painting3"
+         class="selectable"
+         material="shader: standard"
+         painting-interaction="title: Echilibru digital; author: Marina Hrebenciuc; description: Lucrare inclusa in muzeul virtual pentru a demonstra combinarea artei cu tehnologiile WebXR.">
+</a-plane>
+
+<!-- Eticheta -->
+<a-plane position="3 0.75 -15.4"
+         width="1.8"
+         height="0.45"
+         color="#f3ece0">
+</a-plane>
+
+<!-- TITLU -->
+<a-text value="A$AP ROCKY THE ARTIST"
+        position="3 0.85 -15.25"
+        align="center"
+        color="#2f241c"
+        width="1.2"
+        scale="2 2 2">
+</a-text>
+
+<!-- AUTOR -->
+<a-text value="Marina Hrebenciuc"
+        position="3 0.72 -15.25"
+        align="center"
+        color="#5c4a3d"
+        width="1.2"
+        scale="1.5 1.5 1.5">
+</a-text>
+   <!-- Tabloul 4 -->
+<a-box position="-8.82 2.2 -6"
+       rotation="0 90 0"
+       width="2.0"
+       height="1.3"
+       depth="0.1"
+       color="#422e22"
+       castShadow="true">
+</a-box>
+
+<a-box position="-8.76 2.2 -6"
+       rotation="0 90 0"
+       width="1.6"
+       height="0.9"
+       depth="0.06"
+       color="#c9a46a"
+       castShadow="true">
+</a-box>
+
+<a-plane position="-8.68 2.2 -6"
+         rotation="0 90 0"
+         width="1.6"
+         height="0.9"
+         src="#painting4"
+         class="selectable"
+         material="shader: standard"
+         painting-interaction="title: Reflexie urbana; author: Marina Hrebenciuc; description: Lucrare prezentata pe peretele lateral pentru a diversifica spatial expunerea si experienta utilizatorului.">
+</a-plane>
+
+<!-- Eticheta -->
+<a-plane position="-8.67 0.9 -6"
+         rotation="0 90 0"
+         width="1.4"
+         height="0.4"
+         color="#f3ece0">
+</a-plane>
+
+<!-- TITLU -->
+<a-text value="RIHANNA THE ARTIST"
+        position="-8.6 1.02 -6"
+        rotation="0 90 0"
+        align="center"
+        color="#2f241c"
+        width="1.2"
+        scale="1.5 1.5 1.5">
+</a-text>
+
+<!-- AUTOR -->
+<a-text value="Marina Hrebenciuc"
+        position="-8.6 0.82 -6"
+        rotation="0 90 0"
+        align="center"
+        color="#5c4a3d"
+        width="1.2"
+        scale="1.2 1.2 1.2">
+</a-text>
+
+   <!-- Tabloul 5 -->
+<a-box position="8.82 2.2 -10"
+       rotation="0 -90 0"
+       width="2.0"
+       height="1.3"
+       depth="0.1"
+       color="#4a3426"
+       castShadow="true">
+</a-box>
+
+<a-box position="8.76 2.2 -10"
+       rotation="0 -90 0"
+       width="1.6"
+       height="0.9"
+       depth="0.06"
+       color="#d1b085"
+       castShadow="true">
+</a-box>
+
+<a-plane position="8.68 2.2 -10"
+         rotation="0 -90 0"
+         width="1.6"
+         height="0.9"
+         src="#painting5"
+         class="selectable"
+         material="shader: standard"
+         painting-interaction="title: Final expresiv; author: Marina Hrebenciuc; description: Ultima lucrare din galerie, integrata pentru a incheia traseul vizual intr-o nota personala si expresiva.">
+</a-plane>
+
+<!-- Eticheta -->
+<a-plane position="8.67 0.9 -10"
+         rotation="0 -90 0"
+         width="1.4"
+         height="0.4"
+         color="#f3ece0">
+</a-plane>
+
+<!-- TITLU -->
+<a-text value="THE WEEKND THE ARTIST"
+        position="8.6 1.02 -10"
+        rotation="0 -90 0"
+        align="center"
+        color="#2f241c"
+        width="1.2"
+        scale="1.5 1.5 1.5">
+</a-text>
+
+<!-- AUTOR -->
+<a-text value="Marina Hrebenciuc"
+        position="8.6 0.82 -10"
+        rotation="0 -90 0"
+        align="center"
+        color="#5c4a3d"
+        width="1.2"
+        scale="1.2 1.2 1.2">
+</a-text>
+
+    <!-- Benzi decorative sus -->
+    <a-box position="0 4.95 -8" width="18" height="0.08" depth="0.35" color="#8a6b45"></a-box>
+    <a-box position="-8.85 4.95 -8" width="0.35" height="0.08" depth="16" color="#8a6b45"></a-box>
+    <a-box position="8.85 4.95 -8" width="0.35" height="0.08" depth="16" color="#8a6b45"></a-box>
+
+    <!-- Delimitare pentru instalația centrală -->
+    <!-- Socluri decorative rafinate -->
+    <!-- Sculptură centrală - Cap artistic de muzeu -->
+    <!-- Piedestal principal -->
+    <a-cylinder position="0 0.5 -9"
+                radius="0.6"
+                height="1.0"
+                color="#f5f5f5"
+                castShadow="true">
+    </a-cylinder>
+
+    <!-- Baza decorativă -->
+    <a-torus position="0 0.05 -9"
+             radius="0.7"
+             radius-tubular="0.08"
+             color="#e0e0e0"
+             rotation="90 0 0"
+             castShadow="true">
+    </a-torus>
+
+    <!-- DISCO BALL - Sferă cu mirror/reflective effect -->
+    <a-sphere id="disco-ball" position="0 1.8 -9" radius="0.45" material="color: #ffffff; metalness: 1.0; roughness: 0.0" castShadow="true"></a-sphere>
+
+    <!-- Segmente de mirror pe disco ball pentru efect de oglindă -->
+    <a-box position="-0.3 1.8 -8.6" width="0.15" height="0.15" depth="0.08" color="#ffff00" material="metalness: 0.9; roughness: 0.1" castShadow="true"></a-box>
+    <a-box position="0.3 1.8 -8.6" width="0.15" height="0.15" depth="0.08" color="#00ffff" material="metalness: 0.9; roughness: 0.1" castShadow="true"></a-box>
+    <a-box position="0 1.5 -8.6" width="0.15" height="0.15" depth="0.08" color="#ff00ff" material="metalness: 0.9; roughness: 0.1" castShadow="true"></a-box>
+    <a-box position="0 2.1 -8.6" width="0.15" height="0.15" depth="0.08" color="#ffff00" material="metalness: 0.9; roughness: 0.1" castShadow="true"></a-box>
+
+    <!-- Ring de sprijin pentru disco ball -->
+    <a-torus position="0 1.8 -9" radius="0.52" radius-tubular="0.05" color="#cccccc" rotation="90 45 0" castShadow="true"></a-torus>
+    <a-torus position="0 1.8 -9" radius="0.52" radius-tubular="0.05" color="#aaaaaa" rotation="45 45 0" castShadow="true"></a-torus>
+
+    <!-- Stand/suport modern pentru disco ball -->
+    <a-cylinder position="0 0.8 -9" radius="0.12" height="0.8" color="#1a1a1a" castShadow="true"></a-cylinder>
+    <a-box position="0 0.45 -9" width="0.8" height="0.15" depth="0.8" color="#2a2a2a" castShadow="true"></a-box>
+
+    <!-- Decorative geometric shapes around disco ball -->
+    <!-- Octaedru stânga -->
+    <a-octahedron position="-0.8 1.8 -9" radius="0.25" color="#ff3366" material="metalness: 0.7; roughness: 0.2" castShadow="true"></a-octahedron>
+
+    <!-- Octaedru dreapta -->
+    <a-octahedron position="0.8 1.8 -9" radius="0.25" color="#00ffaa" material="metalness: 0.7; roughness: 0.2" castShadow="true"></a-octahedron>
+
+    <!-- Tetraedru sus -->
+    <a-tetrahedron position="0 2.5 -9" radius="0.2" color="#ffaa00" material="metalness: 0.6; roughness: 0.2" castShadow="true"></a-tetrahedron>
+
+    <!-- Tetraedru jos -->
+    <a-tetrahedron position="0 1.0 -9" radius="0.2" color="#0099ff" material="metalness: 0.6; roughness: 0.2" castShadow="true"></a-tetrahedron>
+
+    <!-- Lumini de rotație rapide pentru disco ball - efect de dans -->
+    <a-light type="point" position="0 3.5 -9" intensity="1.0" color="#ff00ff" distance="8" castShadow="false" dynamic-light="intensity: 0.8; maxIntensity: 1.5; speed: 5" rotating-light="radius: 2.0; speed: 4"></a-light>
+    <a-light type="point" position="0 3.5 -9" intensity="0.9" color="#00ffff" distance="8" castShadow="false" dynamic-light="intensity: 0.7; maxIntensity: 1.4; speed: 5.2" rotating-light="radius: 2.2; speed: 4.5"></a-light>
+    <a-light type="point" position="0 3.5 -9" intensity="0.9" color="#ffff00" distance="8" castShadow="false" dynamic-light="intensity: 0.7; maxIntensity: 1.4; speed: 4.8" rotating-light="radius: 2.4; speed: 3.8"></a-light>
+
+    <!-- Lumini orbitale în jurul disco ball -->
+    <a-light type="point" position="1.2 1.8 -8.2" intensity="0.7" color="#ff0088" distance="6" castShadow="false" dynamic-light="intensity: 0.5; maxIntensity: 1.0; speed: 3.5" rotating-light="radius: 1.5; speed: 3"></a-light>
+    <a-light type="point" position="-1.2 1.8 -9.8" intensity="0.7" color="#00ff88" distance="6" castShadow="false" dynamic-light="intensity: 0.5; maxIntensity: 1.0; speed: 3.6" rotating-light="radius: 1.5; speed: 3.2"></a-light>
+    <a-light type="point" position="0 2.8 -8.2" intensity="0.7" color="#8800ff" distance="6" castShadow="false" dynamic-light="intensity: 0.5; maxIntensity: 1.0; speed: 3.7" rotating-light="radius: 1.5; speed: 3.1"></a-light>
+    <a-light type="point" position="0 0.8 -8.2" intensity="0.7" color="#ffaa00" distance="6" castShadow="false" dynamic-light="intensity: 0.5; maxIntensity: 1.0; speed: 3.4" rotating-light="radius: 1.5; speed: 2.9"></a-light>
+
+    <!-- Lumini stroboscopice de accent -->
+    <a-light type="point" position="0.6 2.3 -9.6" intensity="0.6" color="#ff33ff" distance="5" castShadow="false" dynamic-light="intensity: 0.4; maxIntensity: 0.9; speed: 6"></a-light>
+    <a-light type="point" position="-0.6 2.3 -8.4" intensity="0.6" color="#00ffff" distance="5" castShadow="false" dynamic-light="intensity: 0.4; maxIntensity: 0.9; speed: 6.2"></a-light>
+    <a-light type="point" position="0.6 1.3 -8.4" intensity="0.6" color="#ffff33" distance="5" castShadow="false" dynamic-light="intensity: 0.4; maxIntensity: 0.9; speed: 5.8"></a-light>
+    <a-light type="point" position="-0.6 1.3 -9.6" intensity="0.6" color="#33ff00" distance="5" castShadow="false" dynamic-light="intensity: 0.4; maxIntensity: 0.9; speed: 6.1"></a-light>
+
+    <!-- Lumină subtilă pentru sculptură -->
+    <a-light type="point" position="0 2.5 -8" intensity="0.4" color="#ffffff" distance="3" castShadow="false"></a-light>
+
+    <!-- Lumini de accent suplimentare pentru sculptură centrală -->
+    <a-light type="point" position="-1.0 1.5 -9" intensity="0.35" color="#ff66cc" distance="4" castShadow="false" dynamic-light="intensity: 0.25; maxIntensity: 0.7; speed: 2.7" rotating-light="radius: 0.8; speed: 1.0"></a-light>
+    <a-light type="point" position="1.0 1.5 -9" intensity="0.35" color="#00ddff" distance="4" castShadow="false" dynamic-light="intensity: 0.25; maxIntensity: 0.7; speed: 2.8" rotating-light="radius: 0.8; speed: 1.1"></a-light>
+    <a-light type="point" position="0 1.0 -8.2" intensity="0.3" color="#ffff00" distance="4" castShadow="false" dynamic-light="intensity: 0.2; maxIntensity: 0.6; speed: 2.9"></a-light>
+
+    <!-- Sculpturi decorative de muzeu -->
+    <!-- Sculptură abstractă stânga -->
+    <a-cylinder position="-6.8 0.5 -8.8" radius="0.4" height="1.0" color="#f0f0f0" castShadow="true"></a-cylinder>
+    <a-torus position="-6.8 1.0 -8.8" radius="0.45" radius-tubular="0.08" color="#e8e8e8" rotation="90 0 0" castShadow="true"></a-torus>
+    <a-sphere position="-6.8 1.4 -8.8" radius="0.25" color="#fafafa" castShadow="true"></a-sphere>
+    <a-cylinder position="-6.8 1.7 -8.8" radius="0.15" height="0.4" color="#f5f5f5" castShadow="true"></a-cylinder>
+    <a-torus position="-6.8 1.95 -8.8" radius="0.18" radius-tubular="0.05" color="#e0e0e0" rotation="90 0 0" castShadow="true"></a-torus>
+
+    <!-- Lumini accent pentru sculptură stânga -->
+    <a-light type="point" position="-6.8 2.2 -8.8" intensity="0.35" color="#ff0066" distance="4" castShadow="false" dynamic-light="intensity: 0.25; maxIntensity: 0.7; speed: 2.6"></a-light>
+    <a-light type="point" position="-7.5 1.0 -8.8" intensity="0.3" color="#00ffcc" distance="4" castShadow="false" dynamic-light="intensity: 0.2; maxIntensity: 0.6; speed: 2.8" rotating-light="radius: 0.6; speed: 0.9"></a-light>
+
+    <!-- Sculptură abstractă dreapta -->
+    <a-cylinder position="6.8 0.5 -7.2" radius="0.4" height="1.0" color="#f0f0f0" castShadow="true"></a-cylinder>
+    <a-torus position="6.8 1.0 -7.2" radius="0.45" radius-tubular="0.08" color="#e8e8e8" rotation="90 0 0" castShadow="true"></a-torus>
+    <a-octahedron position="6.8 1.4 -7.2" radius="0.25" color="#fafafa" castShadow="true"></a-octahedron>
+    <a-cylinder position="6.8 1.7 -7.2" radius="0.15" height="0.4" color="#f5f5f5" castShadow="true"></a-cylinder>
+    <a-torus position="6.8 1.95 -7.2" radius="0.18" radius-tubular="0.05" color="#e0e0e0" rotation="90 0 0" castShadow="true"></a-torus>
+
+    <!-- Lumini accent pentru sculptură dreapta -->
+    <a-light type="point" position="6.8 2.2 -7.2" intensity="0.35" color="#0099ff" distance="4" castShadow="false" dynamic-light="intensity: 0.25; maxIntensity: 0.7; speed: 2.5"></a-light>
+    <a-light type="point" position="7.5 1.0 -7.2" intensity="0.3" color="#ffff33" distance="4" castShadow="false" dynamic-light="intensity: 0.2; maxIntensity: 0.6; speed: 3.0" rotating-light="radius: 0.6; speed: 1.0"></a-light>
+
+    <!-- Băncuță rafinată -->
+    <!-- Șezutul băncii -->
+    <a-box position="0 0.35 -5.6" width="2.8" height="0.12" depth="0.8" color="#4a3528" castShadow="true"></a-box>
+    <!-- Spătarul băncii -->
+    <a-box position="0 0.75 -5.35" width="2.8" height="0.8" depth="0.08" color="#4a3528" castShadow="true"></a-box>
+    <!-- Picioare frontale -->
+    <a-cylinder position="-1.1 0.18 -5.35" radius="0.06" height="0.35" color="#2d2119" castShadow="true"></a-cylinder>
+    <a-cylinder position="1.1 0.18 -5.35" radius="0.06" height="0.35" color="#2d2119" castShadow="true"></a-cylinder>
+    <!-- Picioare din spate -->
+    <a-cylinder position="-1.1 0.18 -5.85" radius="0.06" height="0.35" color="#2d2119" castShadow="true"></a-cylinder>
+    <a-cylinder position="1.1 0.18 -5.85" radius="0.06" height="0.35" color="#2d2119" castShadow="true"></a-cylinder>
+    <!-- Suporturi transversale -->
+    <a-cylinder position="0 0.05 -5.35" rotation="0 0 90" radius="0.04" height="2.2" color="#2d2119" castShadow="true"></a-cylinder>
+    <a-cylinder position="0 0.05 -5.85" rotation="0 0 90" radius="0.04" height="2.2" color="#2d2119" castShadow="true"></a-cylinder>
+    <!-- Detalii decorative pe spătar -->
+    <a-torus position="0 0.75 -5.32" radius="1.4" radius-tubular="0.03" color="#3a2718" rotation="0 0 90" castShadow="true"></a-torus>
+
+    <!-- Lumini accent pentru banca centrală -->
+    <a-light type="point" position="-1.5 1.0 -5.6" intensity="0.3" color="#ff3344" distance="4" castShadow="false" dynamic-light="intensity: 0.2; maxIntensity: 0.6; speed: 2.7"></a-light>
+    <a-light type="point" position="1.5 1.0 -5.6" intensity="0.3" color="#00ccff" distance="4" castShadow="false" dynamic-light="intensity: 0.2; maxIntensity: 0.6; speed: 2.9"></a-light>
+
+    <!-- Băncuțe suplimentare pentru atmosferă -->
+    <!-- Băncuță stânga -->
+    <a-box position="-4.5 0.35 -12" width="1.8" height="0.12" depth="0.6" color="#2d1b69" castShadow="true"></a-box>
+    <a-box position="-4.5 0.65 -11.8" width="1.8" height="0.5" depth="0.08" color="#2d1b69" castShadow="true"></a-box>
+    <a-cylinder position="-3.7 0.18 -11.8" radius="0.05" height="0.35" color="#1a0f3a" castShadow="true"></a-cylinder>
+    <a-cylinder position="-5.3 0.18 -11.8" radius="0.05" height="0.35" color="#1a0f3a" castShadow="true"></a-cylinder>
+    <a-cylinder position="-3.7 0.18 -12.2" radius="0.05" height="0.35" color="#1a0f3a" castShadow="true"></a-cylinder>
+    <a-cylinder position="-5.3 0.18 -12.2" radius="0.05" height="0.35" color="#1a0f3a" castShadow="true"></a-cylinder>
+
+    <!-- Lumini accent pentru banca stânga -->
+    <a-light type="point" position="-4.5 1.0 -11.8" intensity="0.3" color="#ff55ff" distance="4" castShadow="false" dynamic-light="intensity: 0.2; maxIntensity: 0.6; speed: 2.8"></a-light>
+    <a-light type="point" position="-3.0 0.8 -12" intensity="0.25" color="#00ff77" distance="4" castShadow="false" dynamic-light="intensity: 0.15; maxIntensity: 0.5; speed: 2.6"></a-light>
+
+    <!-- Băncuță dreapta -->
+    <a-box position="4.5 0.35 -10" width="1.8" height="0.12" depth="0.6" color="#8B4513" castShadow="true"></a-box>
+    <a-box position="4.5 0.65 -9.8" width="1.8" height="0.5" depth="0.08" color="#8B4513" castShadow="true"></a-box>
+    <a-cylinder position="3.7 0.18 -9.8" radius="0.05" height="0.35" color="#654321" castShadow="true"></a-cylinder>
+    <a-cylinder position="5.3 0.18 -9.8" radius="0.05" height="0.35" color="#654321" castShadow="true"></a-cylinder>
+    <a-cylinder position="3.7 0.18 -10.2" radius="0.05" height="0.35" color="#654321" castShadow="true"></a-cylinder>
+    <a-cylinder position="5.3 0.18 -10.2" radius="0.05" height="0.35" color="#654321" castShadow="true"></a-cylinder>
+
+    <!-- Lumini accent pentru banca dreapta -->
+    <a-light type="point" position="4.5 1.0 -9.8" intensity="0.3" color="#ffbb33" distance="4" castShadow="false" dynamic-light="intensity: 0.2; maxIntensity: 0.6; speed: 2.9"></a-light>
+    <a-light type="point" position="6.0 0.8 -10" intensity="0.25" color="#0088ff" distance="4" castShadow="false" dynamic-light="intensity: 0.15; maxIntensity: 0.5; speed: 3.0"></a-light>
+
+    <!-- Siluete low-poly de oameni privind arta -->
+    <!-- Persoană privind tabloul din centru -->
+    <a-entity id="silhouette-center">
+      <a-box position="-0.8 1.0 -14" width="0.3" height="1.6" depth="0.15" color="#2d1b69" opacity="0.6" castShadow="false"></a-box>
+      <a-box position="-0.8 1.8 -14" width="0.25" height="0.3" depth="0.15" color="#1a0f3a" opacity="0.6" castShadow="false"></a-box>
+      <a-cylinder position="-0.8 0.8 -14" radius="0.08" height="0.3" color="#000000" opacity="0.6" castShadow="false"></a-cylinder>
+      <a-cylinder position="-0.7 1.9 -14" radius="0.06" height="0.2" color="#000000" opacity="0.6" castShadow="false"></a-cylinder>
+      <a-cylinder position="-0.9 1.9 -14" radius="0.06" height="0.2" color="#000000" opacity="0.6" castShadow="false"></a-cylinder>
+    </a-entity>
+
+    <!-- Persoană privind tabloul din stânga -->
+    <a-entity id="silhouette-left">
+      <a-box position="-4.2 1.0 -14" width="0.3" height="1.6" depth="0.15" color="#8B4513" opacity="0.6" castShadow="false"></a-box>
+      <a-box position="-4.2 1.8 -14" width="0.25" height="0.3" depth="0.15" color="#654321" opacity="0.6" castShadow="false"></a-box>
+      <a-cylinder position="-4.2 0.8 -14" radius="0.08" height="0.3" color="#000000" opacity="0.6" castShadow="false"></a-cylinder>
+      <a-cylinder position="-4.1 1.9 -14" radius="0.06" height="0.2" color="#000000" opacity="0.6" castShadow="false"></a-cylinder>
+      <a-cylinder position="-4.3 1.9 -14" radius="0.06" height="0.2" color="#000000" opacity="0.6" castShadow="false"></a-cylinder>
+    </a-entity>
+
+    <!-- Persoană privind tabloul din dreapta -->
+    <a-entity id="silhouette-right">
+      <a-box position="2.8 1.0 -14" width="0.3" height="1.6" depth="0.15" color="#DC143C" opacity="0.6" castShadow="false"></a-box>
+      <a-box position="2.8 1.8 -14" width="0.25" height="0.3" depth="0.15" color="#B22222" opacity="0.6" castShadow="false"></a-box>
+      <a-cylinder position="2.8 0.8 -14" radius="0.08" height="0.3" color="#000000" opacity="0.6" castShadow="false"></a-cylinder>
+      <a-cylinder position="2.7 1.9 -14" radius="0.06" height="0.2" color="#000000" opacity="0.6" castShadow="false"></a-cylinder>
+      <a-cylinder position="2.9 1.9 -14" radius="0.06" height="0.2" color="#000000" opacity="0.6" castShadow="false"></a-cylinder>
+    </a-entity>
+
+    <!-- Persoană privind tabloul lateral stânga -->
+    <a-entity id="silhouette-side">
+      <a-box position="-8.2 1.0 -8" width="0.3" height="1.6" depth="0.15" color="#FF4500" opacity="0.6" castShadow="false"></a-box>
+      <a-box position="-8.2 1.8 -8" width="0.25" height="0.3" depth="0.15" color="#FF6347" opacity="0.6" castShadow="false"></a-box>
+      <a-cylinder position="-8.2 0.8 -8" radius="0.08" height="0.3" color="#000000" opacity="0.6" castShadow="false"></a-cylinder>
+      <a-cylinder position="-8.1 1.9 -8" radius="0.06" height="0.2" color="#000000" opacity="0.6" castShadow="false"></a-cylinder>
+      <a-cylinder position="-8.3 1.9 -8" radius="0.06" height="0.2" color="#000000" opacity="0.6" castShadow="false"></a-cylinder>
+    </a-entity>
+
+    <!-- PUI -->
+<a-entity position="1 0.2 -7" random-walk="speed: 1; area: 10">
+  <a-sphere radius="0.25" color="#ffe066"></a-sphere>
+  <a-sphere position="0 0.25 0.2" radius="0.15" color="#fff2a8"></a-sphere>
+  <a-sphere position="-0.05 0.3 0.32" radius="0.03" color="#000"></a-sphere>
+  <a-sphere position="0.05 0.3 0.32" radius="0.03" color="#000"></a-sphere>
+  <a-cone position="0 0.25 0.45" radius-bottom="0.04" height="0.08" color="#ff9800" rotation="90 0 0"></a-cone>
+  <a-sphere position="0 0.42 0.2" radius="0.05" color="#ff4444"></a-sphere>
+  <a-sphere position="-0.2 0.15 0" radius="0.08" color="#ffd54f"></a-sphere>
+  <a-sphere position="0.2 0.15 0" radius="0.08" color="#ffd54f"></a-sphere>
+</a-entity>
+    <!-- Cameră -->
+    <a-entity position="0 1.6 1.5">
+      <a-camera wasd-controls look-controls
+                cursor="rayOrigin: mouse"
+                raycaster="objects: .selectable">
+      </a-camera>
+    </a-entity>
+
+  </a-scene>
+</body>
+</html>

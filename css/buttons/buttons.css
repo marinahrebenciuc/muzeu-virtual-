@@ -1,0 +1,14 @@
+/* Button Styles */
+/* Styles for interactive buttons in the museum interface */
+
+.museum-button {
+  /* Base button styles */
+}
+
+.museum-button:hover {
+  /* Hover effects */
+}
+
+.museum-button:active {
+  /* Active/pressed effects */
+}

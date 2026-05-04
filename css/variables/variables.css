@@ -1,0 +1,51 @@
+/* Color Variables */
+:root {
+  /* Primary Colors */
+  --color-black: #0a0a0a;
+  --color-dark-gray: #1a1a1a;
+  --color-gray: #2a2a2a;
+  --color-light-gray: #3a3a3a;
+  
+  /* Accent Colors */
+  --color-blue: #3388dd;
+  --color-blue-light: #4488ff;
+  --color-green: #33dd77;
+  --color-green-light: #88ff44;
+  
+  /* Warm Tones */
+  --color-warm-yellow: #fffacd;
+  --color-warm-cream: #fff8e1;
+  --color-warm-light: #ffe7b8;
+  
+  /* Text & UI */
+  --color-text-primary: #ffffff;
+  --color-text-secondary: #cccccc;
+  
+  /* Wall & Environment */
+  --color-wall-bg: #0a0a0a;
+  --color-ceiling: #0f0f0f;
+  --color-floor: #1a1a1a;
+  
+  /* Lighting */
+  --light-ambient-color: #1a2838;
+  --light-directional-color: #fffacd;
+  --light-spot-color: #fffacd;
+}
+
+/* Dimensions */
+:root {
+  --museum-width: 18;
+  --museum-depth: 18;
+  --ceiling-height: 5;
+  --wall-height: 5;
+  --shadow-map-large: 512;
+  --shadow-map-small: 256;
+}
+
+/* Lighting Intensities */
+:root {
+  --intensity-ambient: 0.35;
+  --intensity-directional: 0.65;
+  --intensity-spot: 1.3;
+  --intensity-point: 1.0;
+}
